@@ -89,4 +89,3 @@ with st.form("car"):
 if submitted:
     price = model.predict(pd.DataFrame([row]))[0]
     st.metric("💰 Estimated price", f"{price:,.0f}")
-    st.info("Based on a Gradient Boosting model (test R² 0.945).")
