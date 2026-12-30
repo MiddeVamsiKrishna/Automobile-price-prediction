@@ -1,9 +1,8 @@
-import joblib
 import pandas as pd
 import streamlit as st
 from preprocessing import clean_data
 
-st.set_page_config(page_title="Car Price Predictor", page_icon="🚗", layout="centered")
+st.set_page_config(page_title="Car Price Predictor", page_icon="🚗", layout="wide")
 
 # ---------- colourful cream design ----------
 st.markdown("""
@@ -40,52 +39,65 @@ h3 { color: #7b2cbf !important; }
 """, unsafe_allow_html=True)
 
 # ---------- load model and data ----------
-@st.cache_resource
-def load_model():
-    return joblib.load("models/best_model.pkl")
-
 @st.cache_data
 def load_data():
-    return clean_data(pd.read_csv("dataset/scrap price.csv")).drop(columns="price")
+    raw = pd.read_csv("dataset/scrap price.csv")
+    return raw, clean_data(raw)
 
-model, X = load_model(), load_data()
+raw, data = load_data()
+X = data.drop(columns="price")
 
-st.title("Car Price Predictor")
-st.markdown("<p style='text-align:center'>Enter the car details to estimate its price.</p>",
-            unsafe_allow_html=True)
+st.title("Car Price Finder")
+st.write("Pick a car from the dataset to fill in every detail, or type the values. Prices are shown only for cars in the dataset.")
 
-# start every feature at a typical value
-row = {c: X[c].median() if pd.api.types.is_numeric_dtype(X[c]) else X[c].mode()[0]
-       for c in X.columns}
+i = st.selectbox("Car", range(len(raw)),
+                 format_func=lambda n: f"{raw.ID[n]}. {raw['name'][n].title()}")
 
-def pick(box, label, col):
-    options = sorted(X[col].unique())
-    row[col] = box.selectbox(label, options, index=options.index(row[col]),
-                             format_func=str.title)
-
-def slide(box, label, col):
-    row[col] = box.slider(label, int(X[col].min()), int(X[col].max()),
-                          int(X[col].median()))
+groups = {
+    "🚘 Car": ["brand", "symboling", "carbody", "doornumbers", "drivewheels", "enginelocation"],
+    "📏 Size and weight": ["wheelbase", "carlength", "carwidth", "carheight", "curbweight"],
+    "⚙️ Engine": ["enginetype", "cylindernumber", "enginesize", "boreratio", "stroke",
+                  "compressionratio", "horsepower", "peakrpm"],
+    "⛽ Fuel and mileage": ["fueltypes", "fuelsystem", "aspiration", "citympg", "highwaympg"],
+}
+labels = {"brand": "Brand", "symboling": "Insurance risk rating", "carbody": "Body style",
+          "doornumbers": "Doors", "drivewheels": "Drive wheels", "enginelocation": "Engine position",
+          "wheelbase": "Wheelbase", "carlength": "Length", "carwidth": "Width",
+          "carheight": "Height", "curbweight": "Curb weight", "enginetype": "Engine type",
+          "cylindernumber": "Cylinders", "enginesize": "Engine size", "boreratio": "Bore ratio",
+          "stroke": "Stroke", "compressionratio": "Compression ratio", "horsepower": "Horsepower",
+          "peakrpm": "Peak RPM", "fueltypes": "Fuel type", "fuelsystem": "Fuel system",
+          "aspiration": "Aspiration", "citympg": "City mpg", "highwaympg": "Highway mpg"}
+whole = {"symboling", "doornumbers", "cylindernumber"}
 
 # ---------- input form ----------
+row = {}
 with st.form("car"):
-    left, right = st.columns(2)
-
-    left.subheader("🚘 Car")
-    pick(left, "Brand", "brand")
-    pick(left, "Body style", "carbody")
-    pick(left, "Fuel type", "fueltypes")
-    pick(left, "Drive wheels", "drivewheels")
-
-    right.subheader("⚙️ Engine and weight")
-    slide(right, "Engine size", "enginesize")
-    slide(right, "Curb weight", "curbweight")
-    slide(right, "Horsepower", "horsepower")
-
-    submitted = st.form_submit_button("Predict price", type="primary",
+    for title, cols in groups.items():
+        st.subheader(title)
+        boxes = st.columns(3)
+        for n, col in enumerate(cols):
+            box, value, key = boxes[n % 3], X[col].iloc[i], f"{col}_{i}"
+            if col in whole or not pd.api.types.is_numeric_dtype(X[col]):
+                options = sorted(X[col].unique().tolist())
+                row[col] = box.selectbox(labels[col], options, key=key,
+                                         index=options.index(value))
+            else:
+                kind = int if pd.api.types.is_integer_dtype(X[col]) else float
+                row[col] = box.number_input(labels[col], value=kind(value), key=key)
+    submitted = st.form_submit_button("Show price", type="primary",
                                       use_container_width=True)
 
 # ---------- result ----------
 if submitted:
-    price = model.predict(pd.DataFrame([row]))[0]
-    st.metric("💰 Estimated price", f"{price:,.0f}")
+    same = pd.DataFrame({c: X[c] == row[c] for c in X.columns})
+    matches = same.all(axis=1)
+    if matches.any():
+        # several cars can share all details, so prefer the one picked above
+        found = [i] if matches.iloc[i] else matches[matches].index
+        prices = " or ".join(f"{p:,.0f}" for p in sorted(data.price.iloc[found].unique()))
+        st.metric("Predicted Price ", prices)
+    else:
+        wrong = [labels[c] for c in X.columns if not same[c].iloc[i]]
+        st.error("Enter correct value. These do not match the selected car: "
+                 + ", ".join(wrong))

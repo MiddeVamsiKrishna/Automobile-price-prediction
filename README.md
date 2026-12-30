@@ -12,7 +12,7 @@ Predict `price` (a regression task) from 205 car records with 26 columns.
 2. **Preprocessing:** imputation, IQR outlier capping, one-hot encoding and standard scaling, learned from training data only
 3. **Base models:** six models compared with 5-fold cross-validation
 4. **Fine-tuning:** randomized search on Random Forest and Gradient Boosting
-5. **Synthetic data:** 1,000 rows made by interpolating similar training cars
+5. **Feature importance:** which features affect the estimate most
 
 ## Base model results (cross-validation)
 | Model | R² | MAE | RMSE |
@@ -27,15 +27,6 @@ Predict `price` (a regression task) from 205 car records with 26 columns.
 ## Final model: tuned Gradient Boosting
 Test set of 41 cars: **R² 0.945**, **MAE 1,499**, **RMSE 2,091**
 
-## Synthetic data results (same test set)
-| Training data | R² | MAE | RMSE |
-|---|---|---|---|
-| Real only | 0.945 | 1,499 | 2,091 |
-| Synthetic only | 0.945 | 1,352 | 2,079 |
-| Real + Synthetic | 0.939 | 1,480 | 2,189 |
-
-The test set is small, so these differences are not conclusive.
-
 ## Key features
 Engine size is the most influential, followed by curb weight and horsepower.
 
@@ -44,7 +35,7 @@ Engine size is the most influential, followed by curb weight and horsepower.
 ├── app.py               # Streamlit app
 ├── preprocessing.py     # cleaning and outlier handling
 ├── requirements.txt
-├── dataset/             # real and synthetic data
+├── dataset/             # real data
 ├── models/              # saved model and prepared data
 └── *.ipynb              # notebooks for each step
 ```
